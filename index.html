@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>나의 이수 캐릭터 찾아보기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+        
+        :root {
+            --primary-blue: #3b82f6;
+            --primary-dark: #1e40af;
+            --safe-top: env(safe-area-inset-top);
+            --safe-bottom: env(safe-area-inset-bottom);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #ffffff; /* 배경을 흰색으로 변경하여 일체감 부여 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* 아이폰 호환성 높이 설정 */
+            height: 100vh;
+            height: 100dvh; 
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            /* 세이프 에어리어 대응 */
+            padding: var(--safe-top) 0 var(--safe-bottom) 0;
+        }
+
+        /* 반응형 카드 컨테이너: 이미지가 더 크게 보이도록 여백 축소 */
+        .card-container {
+            /* 상하 여백을 20px로 줄여 이미지를 더 키움 */
+            --v-margin: 20px;
+            --available-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--v-margin));
+            
+            /* 가로/세로 비율 1080:1350 (0.8) 유지 */
+            width: min(100vw, calc(var(--available-height) * 0.8));
+            height: calc(min(100vw, calc(var(--available-height) * 0.8)) / 0.8);
+            
+            position: relative;
+            background: #fff;
+            overflow: hidden;
+            /* 아이폰 렌더링 가속 */
+            transform: translateZ(0);
+            -webkit-transform: translateZ(0);
+        }
+
+        .slides {
+            display: flex;
+            height: 100%;
+            width: 100%;
+            transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            will-change: transform;
+        }
+
+        .slide {
+            min-width: 100%;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .slide img {
+            width: 100%;
+            height: 100%;
+            /* 이미지가 꽉 차 보이도록 cover 설정 */
+            object-fit: cover;
+            pointer-events: none;
+            display: block;
+        }
+
+        /* 퀴즈 버튼: 이미지 내 버튼 위치에 맞게 세밀 조정 */
+        .quiz-button {
+            position: absolute;
+            left: 50%; 
+            transform: translateX(-50%); 
+            width: 70%; 
+            height: 11%;
+            background: rgba(255, 255, 255, 0);
+            border: 1.5px solid transparent; 
+            border-radius: 12px;
+            cursor: pointer;
+            z-index: 50;
+            /* 터치 반응성 강화 */
+            touch-action: manipulation;
+        }
+        
+        /* 버튼 위치 미세 조정 */
+        .btn-top { top: 48.0%; }
+        .btn-mid { top: 64.0%; }
+        .btn-btm { top: 80.0%; }
+
+        .quiz-button.selected {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #ffffff; 
+        }
+
+        /* 네비게이션 */
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            width: 44px;
+            height: 44px;
+            display: flex;
+            justify-content: center; 
+            align-items: center;
+            z-index: 100;
+            border-radius: 50%;
+            border: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .nav-btn:disabled { opacity: 0; pointer-events: none; }
+        .prev-btn { left: 10px; }
+        .next-btn { right: 10px; }
+        
+        /* 인디케이터 및 프로그레스 */
+        .page-indicator {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.4);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+            z-index: 110;
+        }
+
+        .progress-container {
+            position: absolute;
+            top: 0; width: 100%; height: 4px;
+            background: rgba(0,0,0,0.05); z-index: 120;
+        }
+        .progress-bar {
+            height: 100%;
+            background: #3b82f6;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .submit-btn {
+            position: absolute;
+            bottom: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--primary-blue);
+            color: white;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 16px;
+            border: none;
+            z-index: 150;
+            box-shadow: 0 10px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        /* 분석 애니메이션 */
+        .analysis-overlay {
+            position: absolute;
+            inset: 0;
+            background: #ffffff;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+        }
+        .analysis-overlay.visible { display: flex; }
+        
+        .loader-ring {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .click-trigger {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card-container" id="quizContainer">
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        
+        <div class="page-indicator" id="pageIndicator">1 / 13</div>
+        
+        <div id="analysisOverlay" class="analysis-overlay">
+            <div class="loader-ring"></div>
+            <p class="font-bold text-blue-600">결과를 도출하고 있습니다...</p>
+        </div>
+
+        <div class="slides" id="slideWrapper"></div>
+
+        <button class="nav-btn prev-btn" id="prevBtn">
+            <svg width="24" height="24" fill="none" stroke="#333" stroke-width="3" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button class="nav-btn next-btn" id="nextBtn">
+            <svg width="24" height="24" fill="none" stroke="#333" stroke-width="3" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+    </div>
+
+    <script>
+        // 새로운 이미지 링크 데이터 (요청 순서 반영)
+        const SLIDE_DATA = [
+            { type: 'intro', src: "https://i.ibb.co/ZtPJVHZ/1.jpg" },
+            { type: 'intro', src: "https://i.ibb.co/HTB4wqxT/2.jpg" },
+            { type: 'question', src: "https://i.ibb.co/HWRff9H/3.jpg" },
+            { type: 'question', src: "https://i.ibb.co/m52CDysd/4.jpg" },
+            { type: 'question', src: "https://i.ibb.co/Y7SmQ3mg/5.jpg" },
+            { type: 'question', src: "https://i.ibb.co/yc6zB23Q/6.jpg" },
+            { type: 'question', src: "https://i.ibb.co/tM1yRPvS/7.jpg" },
+            { type: 'analysis_trigger', src: "https://i.ibb.co/xq4X3Ztq/8.jpg" },
+            { type: 'result', id: 'blue', src: "https://i.ibb.co/MxK0S6QZ/1080x1350px-8.jpg" },
+            { type: 'result', id: 'green', src: "https://i.ibb.co/bgSFXqwq/1080x1350px-9.jpg" },
+            { type: 'result', id: 'orange', src: "https://i.ibb.co/chNWgwyJ/11.jpg" },
+            { type: 'outro', src: "https://i.ibb.co/B5SCGj01/12.jpg" },
+            { type: 'final', src: "https://i.ibb.co/1Gcs17mH/13.jpg" }
+        ];
+
+        const slideWrapper = document.getElementById('slideWrapper');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const indicator = document.getElementById('pageIndicator');
+        const progressBar = document.getElementById('progressBar');
+        const analysisOverlay = document.getElementById('analysisOverlay');
+
+        let currentIndex = 0;
+        let selectedResultIdx = 8;
+        let isAnalyzing = false;
+        const userChoices = {};
+
+        function initSlides() {
+            slideWrapper.innerHTML = ''; // 초기화
+            SLIDE_DATA.forEach((slide, idx) => {
+                const slideDiv = document.createElement('div');
+                slideDiv.className = 'slide';
+                
+                let content = `<img src="${slide.src}" alt="Slide ${idx + 1}">`;
+                
+                if (slide.type === 'question') {
+                    content += `
+                        <button class="quiz-button btn-top" data-choice="blue" data-index="${idx}"></button>
+                        <button class="quiz-button btn-mid" data-choice="green" data-index="${idx}"></button>
+                        <button class="quiz-button btn-btm" data-choice="orange" data-index="${idx}"></button>
+                    `;
+                } else if (slide.type === 'analysis_trigger') {
+                    content += `<div class="click-trigger" onclick="startAnalysis()"></div>`;
+                } else if (slide.type === 'final') {
+                    content = `
+                        <div class="relative w-full h-full">
+                            <img src="${slide.src}" alt="Final Outro">
+                            <button class="submit-btn" onclick="submitResult()">결과 제출하기</button>
+                        </div>
+                    `;
+                }
+                
+                slideDiv.innerHTML = content;
+                slideWrapper.appendChild(slideDiv);
+            });
+
+            // 이벤트 위임 대신 직접 할당 (아이폰 호환성용)
+            document.querySelectorAll('.quiz-button').forEach(btn => {
+                btn.onclick = (e) => {
+                    const choice = e.target.dataset.choice;
+                    const idx = parseInt(e.target.dataset.index);
+                    handleChoice(choice, idx, e.target);
+                };
+            });
+        }
+
+        function updateUI() {
+            slideWrapper.style.transform = `translateX(-${currentIndex * 100}%)`;
+            prevBtn.disabled = currentIndex === 0 || isAnalyzing;
+            
+            const currentSlide = SLIDE_DATA[currentIndex];
+            const isLast = currentIndex === SLIDE_DATA.length - 1;
+            
+            nextBtn.disabled = currentSlide.type === 'question' || currentSlide.type === 'analysis_trigger' || isLast || isAnalyzing;
+
+            indicator.innerText = `${currentIndex + 1} / ${SLIDE_DATA.length}`;
+            progressBar.style.width = `${((currentIndex + 1) / SLIDE_DATA.length) * 100}%`;
+        }
+
+        function handleChoice(color, slideIdx, targetBtn) {
+            if (isAnalyzing) return;
+            userChoices[slideIdx] = color;
+            const slideEl = document.querySelectorAll('.slide')[slideIdx];
+            slideEl.querySelectorAll('.quiz-button').forEach(b => b.classList.remove('selected'));
+            targetBtn.classList.add('selected');
+
+            setTimeout(() => {
+                if (currentIndex === slideIdx) {
+                    currentIndex++;
+                    updateUI();
+                }
+            }, 350);
+        }
+
+        function startAnalysis() {
+            if (isAnalyzing) return;
+            isAnalyzing = true;
+            analysisOverlay.classList.add('visible');
+            
+            setTimeout(() => {
+                calculateFinalResult();
+                currentIndex = selectedResultIdx;
+                analysisOverlay.classList.remove('visible');
+                setTimeout(() => {
+                    isAnalyzing = false;
+                    updateUI();
+                }, 100);
+            }, 2000);
+        }
+
+        function calculateFinalResult() {
+            const counts = { blue: 0, green: 0, orange: 0 };
+            Object.values(userChoices).forEach(c => counts[c]++);
+            if (counts.blue >= counts.green && counts.blue >= counts.orange) selectedResultIdx = 8;
+            else if (counts.green >= counts.orange) selectedResultIdx = 9;
+            else selectedResultIdx = 10;
+        }
+
+        function moveNext() {
+            if (isAnalyzing) return;
+            const currentSlide = SLIDE_DATA[currentIndex];
+            if (currentSlide.type === 'analysis_trigger') startAnalysis();
+            else if (currentSlide.type === 'result') currentIndex = 11;
+            else if (currentIndex < SLIDE_DATA.length - 1) currentIndex++;
+            updateUI();
+        }
+
+        function movePrev() {
+            if (isAnalyzing) return;
+            if (currentIndex === 11) currentIndex = selectedResultIdx;
+            else if (currentIndex === selectedResultIdx) currentIndex = 7;
+            else if (currentIndex > 0) currentIndex--;
+            updateUI();
+        }
+
+        function submitResult() {
+            window.open('https://docs.google.com/forms/d/e/1FAIpQLScdeyiOvEl7jr8CaRq9uVFIBE9pVv94bpd85xInSAaadgbLMQ/viewform?usp=header', '_blank');
+        }
+
+        // 아이폰 스와이프 및 터치 인식 강화
+        let touchStartX = 0;
+        const container = document.getElementById('quizContainer');
+        container.addEventListener('touchstart', e => { 
+            touchStartX = e.changedTouches[0].screenX; 
+        }, { passive: true });
+
+        container.addEventListener('touchend', e => {
+            const diff = touchStartX - e.changedTouches[0].screenX;
+            if (Math.abs(diff) > 50) {
+                if (diff > 0 && !nextBtn.disabled) moveNext();
+                else if (diff < 0 && !prevBtn.disabled) movePrev();
+            }
+        }, { passive: true });
+
+        // 페이지 로드 후 즉시 실행
+        window.onload = () => {
+            initSlides();
+            nextBtn.onclick = moveNext;
+            prevBtn.onclick = movePrev;
+            updateUI();
+        };
+
+    </script>
+</body>
+</html>
